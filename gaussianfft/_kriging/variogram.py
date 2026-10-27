@@ -30,11 +30,7 @@ class Variogram(Covariance):
         return self._variogram
 
     def corr_matrix(self, points, locations) -> np.ndarray:
-        points = np.asarray(points, dtype=float)
-        corr = np.empty((len(points), len(locations)))
-        for j, location in enumerate(np.asarray(locations, dtype=float)):
-            corr[:, j] = self._variogram.corr_array(points - location)
-        return corr
+        return self._variogram.corr_array(points, locations)
 
     def simulate(self, grid_shape: tuple[int, ...], grid_spacing: tuple[float, ...]) -> np.ndarray:
         grid = GridSpec(grid_shape, grid_spacing)

@@ -30,10 +30,14 @@ class GridSpec:
         if not np.all(np.isfinite(self.spacing)) or np.any(np.asarray(self.spacing) <= 0):
             raise ValueError("grid_spacing must contain positive finite values")
 
-    def coordinates(self) -> np.ndarray:
-        """Return cell centers in the same C-order as grid-shaped outputs."""
+    def coordinates(self, slices: tuple[slice, ...] | None = None) -> np.ndarray:
+        """Return cell centers in C-order, optionally restricted to a slice per axis."""
+        if slices is None:
+            slices = (slice(None),) * len(self.shape)
+        elif len(slices) != len(self.shape):
+            raise ValueError("slices must contain one slice per grid dimension")
         axes = [
-            (np.arange(size) + 0.5) * spacing
-            for size, spacing in zip(self.shape, self.spacing)
+            (np.arange(*axis_slice.indices(size)) + 0.5) * spacing
+            for size, spacing, axis_slice in zip(self.shape, self.spacing, slices)
         ]
         return np.stack(np.meshgrid(*axes, indexing='ij'), axis=-1).reshape(-1, len(self.shape))
