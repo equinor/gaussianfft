@@ -1,6 +1,5 @@
 from enum import Enum
 from typing import Callable, Optional, Union, overload
-from collections.abc import Collection, Iterable
 
 from numpy import ndarray
 
@@ -33,18 +32,6 @@ class VariogramType(Enum):
     MATERN_52 = 'matern52'
     MATERN_72 = 'matern72'
     CONSTANT = 'constant'
-
-
-class DoubleVector(object, Collection):
-    def append(self, num: Number) -> None: ...
-
-    def extend(self, iterable: Iterable[Number]) -> None: ...
-
-
-class SizeTVector(object, Collection):
-    def append(self, num: Number) -> None: ...
-
-    def extend(self, iterable: Iterable[Number]) -> None: ...
 
 
 class Variogram(object):
@@ -244,11 +231,11 @@ gaussianfft.simulation_size
 
 
 @overload
-def simulation_size(variogram: Variogram, nx: int, dx: float, ny: int, dy: float, nz: int, dz: float) -> SizeTVector: ...
+def simulation_size(variogram: Variogram, nx: int, dx: float, ny: int, dy: float, nz: int, dz: float) -> tuple[int, int, int]: ...
 
 
 @overload
-def simulation_size(variogram: Variogram, nx: int, dx: float, ny: int, dy: float) -> SizeTVector:
+def simulation_size(variogram: Variogram, nx: int, dx: float, ny: int, dy: float) -> tuple[int, int]:
     """
 Function for determining the grid size after padding in order to assess the
 complexity of the problem. Returns bindings to a vector with up to three elements
@@ -268,7 +255,7 @@ Examples
 
 
 @overload
-def simulation_size(variogram: Variogram, nx: int, dx: float) -> SizeTVector: ...
+def simulation_size(variogram: Variogram, nx: int, dx: float) -> tuple[int]: ...
 
 """
 gaussianfft.quote

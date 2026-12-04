@@ -71,7 +71,7 @@ def nonstationary_variogram(
 
 __all__ = [
     'variogram', 'nonstationary_variogram', 'simulate', 'seed', 'advanced', 'simulation_size',
-    'quote', 'Variogram', 'VariogramType', 'util', 'SizeTVector', 'DoubleVector',
+    'quote', 'Variogram', 'VariogramType', 'util',
     'conditional_simulate', 'predict',
     '__version__',
 ]
