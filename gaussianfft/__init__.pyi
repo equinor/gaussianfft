@@ -3,7 +3,7 @@ from typing import Callable, Optional, Union, overload
 
 from numpy import ndarray
 
-from gaussianfft._kriging.api import KrigingType
+from gaussianfft._kriging.api import AnyVariogram, KrigingType
 from gaussianfft._kriging.nonstationary_variogram import NonstationaryVariogram
 
 import advanced
@@ -46,8 +46,8 @@ class Variogram(object):
     @overload
     def corr(self, dx: float) -> float:...
 
-    def corr_array(self, displacements: ndarray, /) -> ndarray:
-        """Return (N,) float64 correlations for (N, 1), (N, 2), or (N, 3) displacements."""
+    def corr_array(self, points: ndarray, locations: ndarray) -> ndarray:
+        """Return (N, M) float64 correlations for point sets of shapes (N, D) and (M, D)."""
         ...
 
 
@@ -270,16 +270,18 @@ gaussianfft.conditional_simulate
 
 
 def conditional_simulate(
-        variogram: Variogram,
+        variogram: AnyVariogram,
         grid_shape: tuple[int, ...],
         grid_spacing: tuple[float, ...],
         obs_locations: ndarray,
         obs_values: ndarray,
         obs_uncertainties: ndarray,
         *,
-        mean: float = 0.0,
+        simple_kriging_mean: float = 0.0,
         n: int = 1,
         method: KrigingType = 'simple',
+        use_neighborhood: bool = False,
+        ord_kriging_max_obs_gls: int = 2000,
 ) -> list[ndarray]:
     """
 Generates conditional Gaussian random field realizations using the selected kriging method.
@@ -287,7 +289,7 @@ Generates conditional Gaussian random field realizations using the selected krig
 Parameters
 ----------
 variogram: Variogram
-    An instance of gaussianfft.Variogram.
+    Stationary or nonstationary covariance model for the field.
 grid_shape: tuple of int
     Cell counts in x, y, z order, with 1 to 3 entries. Singleton axes are retained.
 grid_spacing: tuple of float
@@ -300,12 +302,20 @@ obs_values: ndarray
     Array of shape (N,) with observed values.
 obs_uncertainties: ndarray
     Array of shape (N,) with observation uncertainties (standard deviations).
-mean: float, optional
+simple_kriging_mean: float, optional
     Constant prior mean of the field (simple kriging only). Default is 0.0.
 n: int, optional
     Number of realizations to generate. Default is 1.
 method: {'simple', 'ordinary'}, optional
     Kriging method. Default is 'simple'.
+use_neighborhood: bool, optional
+    Approximate the kriging correction using common data neighborhoods with
+    automatically chosen sizes and padding. Default is False (use all observations).
+    Unconditional simulation remains global; only its correction is localized.
+ord_kriging_max_obs_gls: int, optional
+    Maximum observation count for ordinary-kriging GLS mean estimation.
+    Default is 2000. Larger sets use diagonal-covariance WLS; zero forces WLS.
+    Ignored for simple kriging.
 
 Returns
 -------
@@ -322,16 +332,18 @@ gaussianfft.predict
 
 
 def predict(
-        variogram: Variogram,
+        variogram: AnyVariogram,
         grid_shape: tuple[int, ...],
         grid_spacing: tuple[float, ...],
         obs_locations: ndarray,
         obs_values: ndarray,
         obs_uncertainties: ndarray,
         *,
-        mean: float = 0.0,
+        simple_kriging_mean: float = 0.0,
         method: KrigingType = 'simple',
         calculate_stddev: bool = False,
+        use_neighborhood: bool = False,
+        ord_kriging_max_obs_gls: int = 2000,
 ) -> tuple[ndarray, Optional[ndarray]]:
     """
 Returns the kriging mean and standard deviation over the grid.
@@ -339,7 +351,7 @@ Returns the kriging mean and standard deviation over the grid.
 Parameters
 ----------
 variogram: Variogram
-    An instance of gaussianfft.Variogram.
+    Stationary or nonstationary covariance model for the field.
 grid_shape: tuple of int
     Cell counts in x, y, z order, with 1 to 3 entries. Singleton axes are retained.
 grid_spacing: tuple of float
@@ -350,12 +362,20 @@ obs_values: ndarray
     Array of shape (N,) with observed values.
 obs_uncertainties: ndarray
     Array of shape (N,) with observation uncertainties (standard deviations).
-mean: float, optional
+simple_kriging_mean: float, optional
     Constant prior mean of the field (simple kriging only). Default is 0.0.
 method: {'simple', 'ordinary'}, optional
     Kriging method. Default is 'simple'.
 calculate_stddev: bool, optional
     Whether to calculate the standard deviation. Default is False.
+use_neighborhood: bool, optional
+    Approximate kriging using common data neighborhoods with automatically chosen
+    sizes and padding. Default is False (use all observations).
+ord_kriging_max_obs_gls: int, optional
+    Maximum observation count for ordinary-kriging GLS mean estimation.
+    Default is 2000. Larger sets use diagonal-covariance WLS; zero forces WLS.
+    Ignored for simple kriging. Ordinary standard deviations include global mean
+    uncertainty under the full covariance model, also when WLS estimates the mean.
 
 Returns
 -------

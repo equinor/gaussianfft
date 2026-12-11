@@ -7,6 +7,7 @@ if platform.python_implementation() == 'PyPy':
     pytest.skip('Kriging requires SciPy, which is unavailable on PyPy', allow_module_level=True)
 
 import gaussianfft as grf
+from gaussianfft._kriging import api
 
 
 def swirl_azimuth(locations):
@@ -45,6 +46,24 @@ def test_predict_rejects_nonfinite_azimuth():
     )
     with pytest.raises(ValueError, match='finite'):
         grf.predict(model, (2, 2), (10.0, 10.0), [[5.0, 5.0]], [1.0], [0.0])
+
+
+@pytest.mark.parametrize('method,max_obs_gls', [('simple', 2000), ('ordinary', 2000), ('ordinary', 0)])
+def test_nonstationary_cdn_matches_global_with_full_padding(method, max_obs_gls):
+    model = grf.nonstationary_variogram('matern52', 100.0, 30.0, azimuth_callable=swirl_azimuth)
+    indices = ([1, 9], [2, 8])
+    values = [1.0, -0.5]
+    args = (model, (12, 10), (5.0, 5.0), (np.array(indices).T + 0.5) * 5, values, [0.0, 0.0])
+    options = dict(method=method, max_obs_gls=max_obs_gls)
+    expected = api.predict(*args, calculate_stddev=True, **options)
+    actual = api.predict(*args, calculate_stddev=True, chunk_shape=(6, 5), padding_range=(100., 100.), **options)
+    np.testing.assert_allclose(actual, expected, atol=1e-7)
+    local = dict(chunk_shape=(6, 5), padding_range=(0., 0.), **options)
+    prediction, stddev = api.predict(*args, calculate_stddev=True, **local)
+    np.testing.assert_allclose(prediction[indices], values, atol=1e-6)
+    assert np.all(stddev[indices] < 2e-5)
+    for field in api.simulate(*args, n_sim=2, **local):
+        np.testing.assert_allclose(field[indices], values, atol=1e-4)
 
 
 def test_gridded_azimuth_interpolates_across_wrap():

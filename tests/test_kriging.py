@@ -8,6 +8,36 @@ if platform.python_implementation() == 'PyPy':
 
 import gaussianfft as grf
 from gaussianfft import predict
+from gaussianfft._kriging import api
+
+
+@pytest.mark.parametrize('x', [-10.5, 20.5])
+def test_auto_prediction_uses_correlated_observation_outside_grid(x):
+    args = (grf.variogram('exponential', main_range=100.0), (10,), (1.0,), [[x]], [1.0], [0.0])
+    expected = predict(*args, calculate_stddev=True)
+    actual = predict(*args, calculate_stddev=True, use_neighborhood=True)
+    np.testing.assert_allclose(actual, expected)
+
+
+@pytest.mark.parametrize('use_neighborhood', [False, True])
+@pytest.mark.parametrize('method', ['simple', 'ordinary'])
+def test_public_neighborhood_toggle(use_neighborhood, method):
+    args = (
+        grf.variogram('exponential', main_range=15.0, perp_range=10.0),
+        (12, 10), (5.0, 5.0), [[2.5, 2.5], [57.5, 47.5]], [1.0, -0.5], [0.1, 0.2],
+    )
+    chunk_shape = 'auto' if use_neighborhood else None
+    expected = api.predict(*args, method=method, mean=0.5, calculate_stddev=True, chunk_shape=chunk_shape)
+    actual = predict(*args, method=method, simple_kriging_mean=0.5, calculate_stddev=True,
+                     use_neighborhood=use_neighborhood)
+    np.testing.assert_allclose(actual, expected)
+
+    grf.seed(42)
+    expected_sims = api.simulate(*args, method=method, mean=0.5, n_sim=2, chunk_shape=chunk_shape)
+    grf.seed(42)
+    actual_sims = grf.conditional_simulate(*args, method=method, simple_kriging_mean=0.5, n=2,
+                                           use_neighborhood=use_neighborhood)
+    np.testing.assert_allclose(actual_sims, expected_sims)
 
 
 @pytest.mark.parametrize(
@@ -170,7 +200,7 @@ def test_kriging_calibrated_on_independent_gaussian_fields(variogram_type, range
         prediction, stddev = predict(
             variogram, grid_shape, grid_spacing,
             obs_locations, observations[sample_idx], obs_uncertainties,
-            mean=mean, calculate_stddev=True, method=method
+            simple_kriging_mean=mean, calculate_stddev=True, method=method
         )
         assert prediction.shape == stddev.shape == grid_shape
         assert np.all(stddev > 0)
@@ -264,7 +294,7 @@ class TestSimpleKriging1D:
         mean_field, _ = predict(
             self.variogram, (self.nx,), (self.dx,),
             obs_locations, obs_values, obs_uncertainties,
-            mean=3.0,
+            simple_kriging_mean=3.0,
         )
 
         # At observation, should equal obs value
@@ -373,7 +403,7 @@ class TestSimpleKriging2D:
         sims = grf.conditional_simulate(
             self.variogram, (self.nx, self.ny), (self.dx, self.dy),
             obs_locations, obs_values, obs_uncertainties,
-            mean=mean, n=1,
+            simple_kriging_mean=mean, n=1,
         )
 
         assert len(sims) == 1
