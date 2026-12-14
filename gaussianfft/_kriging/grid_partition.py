@@ -154,12 +154,10 @@ def _find_optimal_chunk_shape(
     # we use a fixed constant, determined by
     #   `examples/estimate_grid_partition_overhead.py`.
     C_OVERHEAD = 3.3e-05
-    # The remaining constants represent the computational cost associated with
-    # each chunk, and is estimated by
-    #   `examples/estimate_kriging_timing.py`.
-    C_COV_OBS = 0.0
-    C_SOLVE = 0.0
-    C_CROSS_COV = 9.845905e-09
+    # Median seconds per unit of work, determined by `examples/estimate_kriging_timing.py`.
+    C_COV_OBS = 7.415536e-09
+    C_SOLVE = 9.126883e-12
+    C_CROSS_COV = 8.381320e-09
 
     def _chunk_shape(cx: float) -> tuple[int, ...]:
         chunk_shape = (cx * ratios).round().astype(int)
@@ -177,9 +175,17 @@ def _find_optimal_chunk_shape(
             + C_CROSS_COV * n_obs * n_grid
         )
 
-    max_cx = float(np.max(shape / ratios))
-    candidates = [grid.shape] + [_chunk_shape(cx) for cx in np.geomspace(1.0, max_cx, 16)]
-    return min(candidates, key=_estimate_time)
+    max_x_size = float(np.max(shape / ratios))
+    candidates = [grid.shape]
+    for x_size in np.geomspace(1.0, max_x_size, 16):
+        # Each axis can use the proposed chunk size or span the full grid.
+        proposed_shape = _chunk_shape(x_size)
+        sizes_by_axis = zip(proposed_shape, grid.shape)
+        candidates.extend(product(*sizes_by_axis))
+
+    # Preserve insertion order so the full grid wins ties.
+    unique_shapes = dict.fromkeys(candidates)
+    return min(unique_shapes, key=_estimate_time)
 
 
 def _find_padding(

@@ -74,6 +74,18 @@ def test_auto_yields_intermediate_sized_chunks():
     assert sum(np.prod(chunk.shape) for chunk in chunks) == np.prod(grid.shape)
 
 
+def test_auto_spans_heavily_padded_axes_on_thin_rotated_grid():
+    grid = GridSpec((1000, 1000, 2), (1., 1., 1.))
+    locations = np.random.default_rng(42).uniform(0., grid.shape, size=(3000, 3))
+    obs = ObservationData(locations, np.zeros(3000), np.full(3000, 0.01))
+    variogram = Variogram.from_parameters('spherical', 500., 60., 5., azimuth=60.)
+    chunks = list(GridPartition('auto', obs, variogram).partitions(grid))
+
+    assert 1 < len(chunks) < 100
+    assert all(chunk.shape[1:] == grid.shape[1:] for chunk in chunks)
+    assert sum(chunk.shape[0] for chunk in chunks) == grid.shape[0]
+
+
 @pytest.mark.parametrize('caps', [(500., 500.), (5., 500.)])
 def test_padding_projects_rotated_correlation_contour(caps):
     model = Variogram.from_parameters('exponential', 100., 10., azimuth=17.)
