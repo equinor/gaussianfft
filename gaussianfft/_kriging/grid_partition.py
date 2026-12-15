@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
-from typing import Literal
 from collections.abc import Iterator
 
 import numpy as np
@@ -24,9 +23,21 @@ class GridChunk:
 
 
 @dataclass(frozen=True)
-class Neighborhood:
+class FixedNeighborhood:
     chunk_shape: tuple[int, ...]
     padding: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class AutoNeighborhood:
+    padding_factor: float = 2.0
+    corr_threshold: float = 0.05
+
+    def __post_init__(self) -> None:
+        if not np.isfinite(self.padding_factor) or self.padding_factor < 0:
+            raise ValueError("neighborhood_padding_factor must be finite and non-negative")
+        if not 0 < self.corr_threshold < 1:
+            raise ValueError("corr_threshold must be between 0 and 1 (exclusive)")
 
 
 class GridPartition:
@@ -36,15 +47,12 @@ class GridPartition:
 
     def __init__(
         self,
-        neighborhood: Neighborhood | None | Literal['auto'],
+        neighborhood: FixedNeighborhood | AutoNeighborhood | None,
         obs: ObservationData,
-        variogram: Covariance | None,  # Only needed when neighborhood is 'auto'
-        auto_corr_threshold: float = 0.01,  # Only used when neighborhood is 'auto'
+        variogram: Covariance | None,
     ):
-        assert (neighborhood == 'auto' and variogram is not None) or neighborhood != 'auto'
         self._neighborhood = neighborhood
         self._variogram = variogram
-        self._auto_corr_threshold = auto_corr_threshold
         self._locations = obs.locations
         self._tree = None
         if neighborhood is not None:
@@ -63,13 +71,16 @@ class GridPartition:
             )
             return
 
-        # Automatically determine the optimal chunking and padding
-        elif self._neighborhood == 'auto':
+        assert self._tree is not None
+        if isinstance(self._neighborhood, AutoNeighborhood):
+            if self._variogram is None:
+                raise ValueError("AutoNeighborhood requires a variogram")
             max_padding = self._find_max_padding(grid)
             padding = _find_padding(
                 self._variogram,
                 max_padding,
-                corr_threshold=self._auto_corr_threshold,
+                corr_threshold=self._neighborhood.corr_threshold,
+                padding_factor=self._neighborhood.padding_factor,
             )
             chunk_shape = _find_optimal_chunk_shape(
                 padding=padding,
@@ -193,9 +204,11 @@ def _find_padding(
         max_padding: tuple[float, ...],
         *,
         corr_threshold: float,
+        padding_factor: float,
 ) -> tuple[float, ...]:
-    padding_factor = 1.5  # Helps account for how observations affect observations
     ndim = len(max_padding)
+    if padding_factor == 0:
+        return (0.0,) * ndim
     origin = np.zeros((1, ndim))
 
     if variogram.corr_matrix(origin, origin)[0, 0] <= corr_threshold:

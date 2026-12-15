@@ -281,6 +281,7 @@ def conditional_simulate(
         n: int = 1,
         method: KrigingType = 'simple',
         use_neighborhood: bool = False,
+        neighborhood_padding_factor: float | None = None,
         ord_kriging_max_obs_gls: int = 2000,
 ) -> list[ndarray]:
     """
@@ -312,6 +313,9 @@ use_neighborhood: bool, optional
     Approximate the kriging correction using common data neighborhoods with
     automatically chosen sizes and padding. Default is False (use all observations).
     Unconditional simulation remains global; only its correction is localized.
+neighborhood_padding_factor: float, optional
+    Non-negative, finite multiplier for the estimated per-axis correlation widths.
+    None uses 2.0; zero adds no padding. Ignored unless use_neighborhood is True.
 ord_kriging_max_obs_gls: int, optional
     Maximum observation count for ordinary-kriging GLS mean estimation.
     Default is 2000. Larger sets use diagonal-covariance WLS; zero forces WLS.
@@ -343,6 +347,7 @@ def predict(
         method: KrigingType = 'simple',
         calculate_stddev: bool = False,
         use_neighborhood: bool = False,
+        neighborhood_padding_factor: float | None = None,
         ord_kriging_max_obs_gls: int = 2000,
 ) -> tuple[ndarray, Optional[ndarray]]:
     """
@@ -371,6 +376,9 @@ calculate_stddev: bool, optional
 use_neighborhood: bool, optional
     Approximate kriging using common data neighborhoods with automatically chosen
     sizes and padding. Default is False (use all observations).
+neighborhood_padding_factor: float, optional
+    Non-negative, finite multiplier for the estimated per-axis correlation widths.
+    None uses 2.0; zero adds no padding. Ignored unless use_neighborhood is True.
 ord_kriging_max_obs_gls: int, optional
     Maximum observation count for ordinary-kriging GLS mean estimation.
     Default is 2000. Larger sets use diagonal-covariance WLS; zero forces WLS.

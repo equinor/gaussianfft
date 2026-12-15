@@ -16,7 +16,7 @@ from scipy.spatial import cKDTree
 
 import gaussianfft as grf
 from gaussianfft._kriging import api
-from gaussianfft._kriging.grid_partition import _find_optimal_chunk_shape, _find_padding
+from gaussianfft._kriging.grid_partition import AutoNeighborhood, _find_optimal_chunk_shape, _find_padding
 from gaussianfft._kriging.grid_spec import GridSpec
 
 
@@ -48,11 +48,11 @@ def main() -> None:
     uncertainties = np.full(N_OBS, 0.1)
     variogram = grf.variogram('exponential', main_range=50.0)
     grid = GridSpec(GRID_SHAPE, SPACING)
-    # NB! corr_threshold must match the internal default in GridPartition
+    auto = AutoNeighborhood()
     padding = _find_padding(
         api._as_covariance(variogram),
         tuple(np.multiply(grid.spacing, grid.shape)),
-        corr_threshold=0.01,
+        corr_threshold=auto.corr_threshold, padding_factor=auto.padding_factor,
     )
     selected = _find_optimal_chunk_shape(padding, grid, cKDTree(locations))
     print(f'3D Huge: auto selects {selected}; shared padding: {np.round(padding, 2)}')

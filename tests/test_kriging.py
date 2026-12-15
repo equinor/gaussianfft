@@ -13,10 +13,22 @@ from gaussianfft._kriging import api
 
 @pytest.mark.parametrize('x', [-10.5, 20.5])
 def test_auto_prediction_uses_correlated_observation_outside_grid(x):
-    args = (grf.variogram('exponential', main_range=100.0), (10,), (1.0,), [[x]], [1.0], [0.0])
+    args = (grf.variogram('exponential', main_range=15.0), (10,), (1.0,), [[x]], [1.0], [0.0])
     expected = predict(*args, calculate_stddev=True)
     actual = predict(*args, calculate_stddev=True, use_neighborhood=True)
     np.testing.assert_allclose(actual, expected)
+    local, stddev = predict(*args, calculate_stddev=True, use_neighborhood=True,
+                            neighborhood_padding_factor=0.25)
+    np.testing.assert_array_equal(local, np.zeros(10))
+    np.testing.assert_array_equal(stddev, np.ones(10))
+
+
+@pytest.mark.parametrize('operation', [grf.predict, grf.conditional_simulate])
+@pytest.mark.parametrize('factor', [-1., np.nan, np.inf])
+def test_public_auto_neighborhood_rejects_invalid_padding_factor(operation, factor):
+    with pytest.raises(ValueError, match='neighborhood_padding_factor'):
+        operation(grf.variogram('exponential', 10.), (10,), (1.,), [[0.5]], [1.], [0.],
+                  use_neighborhood=True, neighborhood_padding_factor=factor)
 
 
 @pytest.mark.parametrize('use_neighborhood', [False, True])

@@ -89,6 +89,7 @@ def conditional_simulate(
         n: int = 1,
         method: 'KrigingType' = 'simple',
         use_neighborhood: bool = False,
+        neighborhood_padding_factor: float | None = None,
         ord_kriging_max_obs_gls: int = 2000,
 ) -> list[np.ndarray]:
     """Simulate Gaussian fields conditioned on observations.
@@ -108,6 +109,8 @@ def conditional_simulate(
         use_neighborhood: Use automatic local neighborhoods for the kriging correction
             instead of all observations. Required if the problem size is too large to
             handle globally.
+        neighborhood_padding_factor: Multiplier for the estimated per-axis correlation
+            widths. None uses 2.0; zero adds no padding. Ignored unless use_neighborhood is true.
         ord_kriging_max_obs_gls: Maximum observation count for generalized least-squares
             mean estimation in ordinary kriging. Above it (or if zero), use weighted least squares.
 
@@ -121,6 +124,7 @@ def conditional_simulate(
         variogram, grid_shape, grid_spacing, obs_locations, obs_values, obs_uncertainties,
         mean=simple_kriging_mean, n_sim=n, method=method,
         chunk_shape='auto' if use_neighborhood else None, max_obs_gls=ord_kriging_max_obs_gls,
+        neighborhood_padding_factor=neighborhood_padding_factor,
     )
 
 
@@ -136,6 +140,7 @@ def predict(
         method: 'KrigingType' = 'simple',
         calculate_stddev: bool = False,
         use_neighborhood: bool = False,
+        neighborhood_padding_factor: float | None = None,
         ord_kriging_max_obs_gls: int = 2000,
 ) -> tuple[np.ndarray, np.ndarray | None]:
     """Predict the field at grid cell centers by kriging.
@@ -153,6 +158,8 @@ def predict(
         method: ``'simple'`` for a known mean or ``'ordinary'`` for an estimated mean.
         calculate_stddev: Also compute the prediction standard deviation at each cell.
         use_neighborhood: Use automatic local neighborhoods instead of all observations.
+        neighborhood_padding_factor: Multiplier for the estimated per-axis correlation
+            widths. None uses 2.0; zero adds no padding. Ignored unless use_neighborhood is true.
         ord_kriging_max_obs_gls: Maximum observation count for generalized least-squares
             mean estimation in ordinary kriging. Above it (or if zero), use weighted least squares.
 
@@ -167,4 +174,5 @@ def predict(
         variogram, grid_shape, grid_spacing, obs_locations, obs_values, obs_uncertainties,
         mean=simple_kriging_mean, method=method, calculate_stddev=calculate_stddev,
         chunk_shape='auto' if use_neighborhood else None, max_obs_gls=ord_kriging_max_obs_gls,
+        neighborhood_padding_factor=neighborhood_padding_factor,
     )

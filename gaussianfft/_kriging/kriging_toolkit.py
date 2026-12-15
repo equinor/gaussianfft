@@ -3,7 +3,6 @@ import abc
 from collections.abc import Iterator
 from itertools import product
 from math import prod
-from typing import Literal
 
 import numpy as np
 try:
@@ -20,7 +19,7 @@ from gaussianfft._kriging.kriging_utils import (
     obs_cov_times_vector,
     obs_interp_coords,
 )
-from gaussianfft._kriging.grid_partition import GridChunk, GridPartition, Neighborhood
+from gaussianfft._kriging.grid_partition import AutoNeighborhood, FixedNeighborhood, GridChunk, GridPartition
 from gaussianfft._kriging.grid_spec import GridSpec
 from gaussianfft._kriging.observation_data import ObservationData
 
@@ -82,7 +81,7 @@ class SimpleKriging(Kriging):
     def __init__(
         self,
         mean: float = 0.0,
-        neighborhood: Neighborhood | None | Literal['auto'] = None,
+        neighborhood: FixedNeighborhood | AutoNeighborhood | None = None,
     ):
         self.mean = float(mean)
         self._neighborhood = neighborhood
@@ -170,7 +169,7 @@ class OrdinaryKriging(Kriging):
 
     def __init__(
         self,
-        neighborhood: Neighborhood | None | Literal['auto'] = None,
+        neighborhood: FixedNeighborhood | AutoNeighborhood | None = None,
         *,
         max_obs_gls: int = 2000,
     ):

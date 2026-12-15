@@ -6,9 +6,8 @@ import pytest
 if platform.python_implementation() == 'PyPy':
     pytest.skip('Kriging requires SciPy, which is unavailable on PyPy', allow_module_level=True)
 
-from gaussianfft._kriging.grid_partition import GridPartition, _find_padding
+from gaussianfft._kriging.grid_partition import AutoNeighborhood, FixedNeighborhood, GridPartition, _find_padding
 from gaussianfft._kriging.grid_spec import GridSpec
-from gaussianfft._kriging.grid_partition import Neighborhood
 from gaussianfft._kriging.observation_data import ObservationData
 from gaussianfft._kriging.variogram import Variogram
 
@@ -31,7 +30,7 @@ def test_no_neighborhood_yields_full_grid(observations):
 
 def test_zero_padding_uses_only_observations_in_each_chunk(observations):
     grid = GridSpec((10, 10), (1.0, 1.0))
-    neighborhood = Neighborhood((5, 5), (0.0, 0.0))
+    neighborhood = FixedNeighborhood((5, 5), (0.0, 0.0))
     chunks = list(GridPartition(neighborhood, observations, None).partitions(grid))
 
     assert len(chunks) == 4
@@ -42,7 +41,7 @@ def test_zero_padding_uses_only_observations_in_each_chunk(observations):
 
 def test_large_padding_uses_all_observations_in_each_chunk(observations):
     grid = GridSpec((10, 10), (1.0, 1.0))
-    neighborhood = Neighborhood((5, 5), (100.0, 100.0))
+    neighborhood = FixedNeighborhood((5, 5), (100.0, 100.0))
     chunks = list(GridPartition(neighborhood, observations, None).partitions(grid))
 
     assert len(chunks) == 4
@@ -54,7 +53,7 @@ def test_geomspaced_observations_give_uneven_observation_indices():
     locations = np.geomspace(1.0, 100.0, 9)[:, None] + 0.5
     obs = ObservationData(locations, np.zeros(9), np.zeros(9))
     grid = GridSpec((101,), (1.0,))
-    neighborhood = Neighborhood((25,), (0.0,))
+    neighborhood = FixedNeighborhood((25,), (0.0,))
     chunks = list(GridPartition(neighborhood, obs, None).partitions(grid))
 
     assert len(chunks) == 5
@@ -67,7 +66,7 @@ def test_auto_yields_intermediate_sized_chunks():
     locations = np.random.default_rng(42).uniform(0.0, 990.0, size=(200, 2))
     obs = ObservationData(locations, np.zeros(200), np.zeros(200))
     variogram = Variogram.from_parameters('matern52', main_range=200.0, perp_range=100.0)
-    chunks = list(GridPartition('auto', obs, variogram).partitions(grid))
+    chunks = list(GridPartition(AutoNeighborhood(), obs, variogram).partitions(grid))
 
     assert 1 < len(chunks) < 100
     assert all(np.prod(chunk.shape) > 1 for chunk in chunks)
@@ -79,7 +78,7 @@ def test_auto_spans_heavily_padded_axes_on_thin_rotated_grid():
     locations = np.random.default_rng(42).uniform(0., grid.shape, size=(3000, 3))
     obs = ObservationData(locations, np.zeros(3000), np.full(3000, 0.01))
     variogram = Variogram.from_parameters('spherical', 500., 60., 5., azimuth=60.)
-    chunks = list(GridPartition('auto', obs, variogram).partitions(grid))
+    chunks = list(GridPartition(AutoNeighborhood(), obs, variogram).partitions(grid))
 
     assert 1 < len(chunks) < 100
     assert all(chunk.shape[1:] == grid.shape[1:] for chunk in chunks)
@@ -94,7 +93,7 @@ def test_padding_projects_rotated_correlation_contour(caps):
         np.hypot(100 * np.cos(angle), 10 * np.sin(angle)),
         np.hypot(100 * np.sin(angle), 10 * np.cos(angle)),
     )
-    actual = _find_padding(model, caps, corr_threshold=np.exp(-3.))
+    actual = _find_padding(model, caps, corr_threshold=np.exp(-3.), padding_factor=1.5)
     np.testing.assert_allclose(actual, np.minimum(np.multiply(1.5, widths), caps), rtol=0.05)
     assert np.all(np.asarray(actual) <= caps)
 
@@ -108,20 +107,20 @@ def test_padding_projects_dipped_correlation_contour():
         np.hypot(100 * np.sin(angle), 5 * np.cos(angle)),
     )
 
-    actual = _find_padding(model, (500., 500., 500.), corr_threshold=np.exp(-3.))
+    actual = _find_padding(model, (500., 500., 500.), corr_threshold=np.exp(-3.), padding_factor=1.5)
     np.testing.assert_allclose(actual, np.multiply(1.5, widths), rtol=0.05)
 
 
 def test_padding_refines_when_only_origin_passes_on_initial_mesh():
     model = Variogram.from_parameters('exponential', 1.)
-    widths = _find_padding(model, (1e4, 1e4), corr_threshold=np.exp(-3.))
+    widths = _find_padding(model, (1e4, 1e4), corr_threshold=np.exp(-3.), padding_factor=1.5)
     np.testing.assert_allclose(widths, (1.5, 1.5), rtol=0.02)
 
 
 @pytest.mark.parametrize(('limit', 'expected'), [(200., 150.), (120., 120.)])
 def test_1d_padding_expands_correlation_width_up_to_extent(limit, expected):
     model = Variogram.from_parameters('exponential', 100.)
-    actual = _find_padding(model, (limit,), corr_threshold=np.exp(-3.))
+    actual = _find_padding(model, (limit,), corr_threshold=np.exp(-3.), padding_factor=1.5)
     np.testing.assert_allclose(actual, (expected,))
 
 
@@ -136,7 +135,7 @@ def test_grid_spec_uses_implicit_zero_origin():
 def test_thin_3d_edge_chunk_uses_parent_cell_centers():
     grid = GridSpec((2, 3, 2), (1., 0.3, 3.))
     obs = ObservationData([[0.5, 0.75, 1.5]], [1.], [0.])
-    neighborhood = Neighborhood((2, 2, 2), (0., 0., 0.))
+    neighborhood = FixedNeighborhood((2, 2, 2), (0., 0., 0.))
     _, edge = GridPartition(neighborhood, obs, None).partitions(grid)
     centers = grid.coordinates().reshape(*grid.shape, 3)
     np.testing.assert_array_equal(grid.coordinates(edge.slices), centers[edge.slices].reshape(-1, 3))

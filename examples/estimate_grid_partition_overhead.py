@@ -11,13 +11,13 @@ import numpy as np
 
 from gaussianfft._kriging.grid_partition import GridPartition
 from gaussianfft._kriging.grid_spec import GridSpec
-from gaussianfft._kriging.grid_partition import Neighborhood
+from gaussianfft._kriging.grid_partition import FixedNeighborhood
 from gaussianfft._kriging.observation_data import ObservationData
 
 
 def main():
     grid = GridSpec((100, 100), (10.0, 10.0))
-    neighborhood = Neighborhood(chunk_shape=(1, 1), padding=(200.0, 100.0))
+    neighborhood = FixedNeighborhood(chunk_shape=(1, 1), padding=(200.0, 100.0))
     n_obs = 200
     repeats = 5
     rng = np.random.default_rng(42)
