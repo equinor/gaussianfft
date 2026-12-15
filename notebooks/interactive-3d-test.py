@@ -556,7 +556,7 @@ def krige_well_data(
         normalized_observations,
         normalized_uncertainties,
         method=kriging_method.value,
-        mean=0.0,
+        simple_kriging_mean=0.0,
         calculate_stddev=True,
     )
     estimated_porosity = mean_porosity + model_porosity_stddev * normalized_estimate
@@ -587,7 +587,7 @@ def simulate_conditional_field(
         normalized_observations,
         normalized_uncertainties,
         method=kriging_method.value,
-        mean=0.0,
+        simple_kriging_mean=0.0,
         n=1,
     )[0]
     conditional_porosity = mean_porosity + model_porosity_stddev * normalized_conditional
