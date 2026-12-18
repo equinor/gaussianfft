@@ -43,7 +43,7 @@ def create_plots_for_vtype(output_folder, vtype):
     # plt.title('n+p={}, range={}'.format(nx + px, r))
     plt.title('Variogram estimation')
     plt.xlabel('Distance')
-    plt.ylabel('Variogram value, $\gamma$')
+    plt.ylabel(r'Variogram value, $\gamma$')
     plt.plot(x_short, 0.5 * y_short, '.b', label='Empirical')
     plt.plot(x_sample, 0.5 * y_sample, '.b', label='_nolegend_')
     plt.grid()
